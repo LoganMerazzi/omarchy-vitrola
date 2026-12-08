@@ -28,6 +28,19 @@ Panel {
   readonly property string album: player ? String(player.trackAlbum || "") : ""
   readonly property string artUrl: player && player.trackArtUrl ? String(player.trackArtUrl) : ""
 
+  // spotify:track:<id> of the song playing, from MPRIS metadata
+  // (mpris:trackid is /com/spotify/track/<id>, xesam:url the open.spotify link).
+  readonly property string trackUri: {
+    var m = player && player.metadata ? player.metadata : null
+    if (!m) return ""
+    var cands = [m["mpris:trackid"], m["xesam:url"]]
+    for (var i = 0; i < cands.length; i++) {
+      var hit = String(cands[i] || "").match(/(?:spotify:track:|\/track\/)([A-Za-z0-9]{1,64})/)
+      if (hit) return "spotify:track:" + hit[1]
+    }
+    return ""
+  }
+
   function findSpotify(list) {
     for (var i = 0; i < list.length; i++) {
       var p = list[i]
@@ -82,6 +95,55 @@ Panel {
     if (!player || !player.canSeek) return
     player.position = Math.max(0, seconds)
     player.positionChanged()
+  }
+
+  // ── Liked Songs ────────────────────────────────────────────────────────
+
+  property bool liked: false
+  property string likedFor: ""          // the track `liked` is known for
+  readonly property bool likeKnown: likedFor !== "" && likedFor === trackUri
+  property string likeNotice: ""
+  readonly property bool watching: opened || deckWindow.visible
+
+  function checkLiked() {
+    if (!trackUri || likeKnown || likeProc.running) return
+    likeProc.command = ["python3", "-I", helperPath, "liked", trackUri]
+    likeProc.running = true
+  }
+
+  function toggleLike() {
+    if (!trackUri || likeProc.running) return
+    var want = !(likeKnown && liked)
+    likeProc.command = ["python3", "-I", helperPath, "like", trackUri, want ? "on" : "off"]
+    likeProc.running = true
+  }
+
+  function showLikeNotice(text) { likeNotice = text; likeNoticeTimer.restart() }
+  Timer { id: likeNoticeTimer; interval: 4000; onTriggered: root.likeNotice = "" }
+
+  onTrackUriChanged: if (watching) checkLiked()
+  onWatchingChanged: if (watching) checkLiked()
+
+  Process {
+    id: likeProc
+    running: false
+    stdout: StdioCollector { id: likeOut; waitForEnd: true }
+    onExited: {
+      var d
+      try { d = JSON.parse(String(likeOut.text || "").trim()) } catch (e) { d = { ok: false, error: "bad response" } }
+      if (d.ok && typeof d.uri === "string") {
+        root.liked = !!d.liked
+        root.likedFor = d.uri
+      } else {
+        var e = String(d.error || "")
+        root.showLikeNotice(e === "scope" ? strings.t("like.needScope")
+          : e === "login" || e.indexOf("401") === 0 ? strings.t("crate.needLogin")
+          : e.indexOf("network") === 0 ? strings.t("crate.offline")
+          : strings.t("like.failed"))
+      }
+      // The song may have changed while the helper ran.
+      if (root.watching) Qt.callLater(root.checkLiked)
+    }
   }
 
   function playPause() { if (player && player.canTogglePlaying) player.togglePlaying() }
@@ -186,12 +248,14 @@ Panel {
     function setVolume(percent: int): void { root.setVolume(percent / 100); root.flashVolume() }
     function detach(): void { root.setDetached(!root.detached) }
     function crate(): void { root.setCrateOpen(!root.crateOpen) }
+    function like(): void { root.toggleLike() }
     function seekPercent(percent: int): void {
       if (root.player && root.player.lengthSupported) root.seek(root.player.length * percent / 100)
     }
     function state(): string {
       return JSON.stringify({ title: root.title, artist: root.artist, playing: root.playing,
         position: root.player ? root.player.position : 0, length: root.player ? root.player.length : 0,
+        uri: root.trackUri, liked: root.likeKnown ? root.liked : null,
         volume: Math.round(root.volume * 100), muted: root.muted, streams: root.spotifyStreams.length })
     }
   }
@@ -359,6 +423,7 @@ Panel {
         else if (event.key === Qt.Key_Space) { root.playPause(); event.accepted = true }
         else if (event.key === Qt.Key_N) { root.next(); event.accepted = true }
         else if (event.key === Qt.Key_P) { root.previous(); event.accepted = true }
+        else if (event.key === Qt.Key_L) { root.toggleLike(); event.accepted = true }
       }
 
       // Soft shadows the deck and the crate cast on the desktop.
@@ -422,6 +487,11 @@ Panel {
     trackKey: root.hasTrack ? [root.title, root.artist, root.album].join("\u0001") : ""
     title: root.title || strings.t("nothingPlaying")
     artist: root.artist
+    canLike: root.trackUri !== ""
+    liked: root.likeKnown && root.liked
+    likeBusy: likeProc.running
+    notice: root.likeNotice
+    onLikeRequested: root.toggleLike()
     artUrl: root.artUrl
     position: root.player && root.player.positionSupported ? root.player.position : 0
     length: root.player && root.player.lengthSupported ? root.player.length : 0

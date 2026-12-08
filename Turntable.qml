@@ -37,6 +37,11 @@ Item {
   property bool crateOpen: true
   signal crateToggled()
   property bool muted: false
+  property bool canLike: false
+  property bool liked: false
+  property bool likeBusy: false
+  property string notice: ""          // a short message in place of the artist
+  signal likeRequested()
 
   signal seekRequested(real seconds)
   signal volumeRequested(real value)
@@ -640,7 +645,7 @@ Item {
       textFormat: Text.PlainText
       x: 10 * tt.s
       y: 6 * tt.s
-      width: parent.width - 20 * tt.s
+      width: parent.width - 20 * tt.s - (heart.visible ? heart.width + 4 * tt.s : 0)
       text: tt.title
       color: tt.foreground
       font.family: tt.fontFamily
@@ -656,7 +661,7 @@ Item {
       anchors.topMargin: 1 * tt.s
       width: parent.width - timeText.width - 30 * tt.s
       visible: !tt.showVolume
-      text: tt.artist
+      text: tt.notice || tt.artist
       color: Qt.darker(tt.foreground, 1.4)
       font.family: tt.fontFamily
       font.pixelSize: 9.5 * tt.s
@@ -701,6 +706,33 @@ Item {
         color: tt.foreground
         font.family: tt.fontFamily
         font.pixelSize: 8.5 * tt.s
+      }
+    }
+
+    // Saves the song playing to Liked Songs.
+    Text {
+      id: heart
+      textFormat: Text.PlainText
+      visible: tt.canLike
+      anchors.right: parent.right
+      anchors.rightMargin: 9 * tt.s
+      anchors.verticalCenter: titleLine.verticalCenter
+      text: tt.liked ? "\u{F02D1}" : "\u{F02D5}"
+      color: tt.liked ? tt.accent : Qt.darker(tt.foreground, heartMouse.containsMouse ? 1.1 : 1.5)
+      opacity: tt.likeBusy ? 0.5 : 1
+      font.family: tt.fontFamily
+      font.pixelSize: 13 * tt.s
+      scale: heartMouse.pressed ? 0.9 : 1
+      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+      Behavior on color { ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
+
+      MouseArea {
+        id: heartMouse
+        anchors.fill: parent
+        anchors.margins: -5 * tt.s
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: tt.likeRequested()
       }
     }
 

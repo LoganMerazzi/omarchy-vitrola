@@ -6,6 +6,7 @@ Plugin do [Omarchy shell](https://omarchy.org) que mostra o Spotify como uma vit
 
 - **Barra:** um disquinho girando com a música atual.
 - **Painel:** toca-discos completo. Arraste o braço para avançar na música, gire o botão para mudar o volume, e o disco é trocado com animação quando a faixa muda. A janela pode ser destacada e ficar flutuando.
+- **Curtir:** o coração na tela salva a música que está tocando nas suas Músicas Curtidas do Spotify (clique de novo para descurtir). Também pela tecla `L` com o painel aberto ou por `omarchy-shell logan.vitrola like`.
 - **Caixote de discos:** suas playlists, álbuns, artistas e busca pela Web API do Spotify, para escolher o que tocar.
 
 ## Instalação
@@ -35,6 +36,7 @@ O `extras/install.sh` instala o que fica fora da pasta do plugin:
     ```bash
     python3 ~/.config/omarchy/plugins/logan.vitrola/spotify.py login <client_id>
     ```
+  - Quem fez login antes do recurso de curtir precisa repetir o login uma vez, para dar a permissão `user-library-modify`.
   - O token fica em `~/.local/state/vitrola/token.json`, fora do repositório. O login usa PKCE, então não precisa de client secret.
 
 Limitações do modo de desenvolvimento do Spotify: só é possível listar as faixas das playlists que são suas, não existe API de recomendações e "top tracks" de artista não está disponível (o plugin usa a discografia no lugar).
@@ -54,4 +56,5 @@ omarchy-shell logan.vitrola state
 omarchy-shell logan.vitrola detach
 omarchy-shell logan.vitrola seekPercent 50
 omarchy-shell logan.vitrola setVolume 40
+omarchy-shell logan.vitrola like
 ```

@@ -26,5 +26,7 @@
   "crate.section.search": "Search",
   "crate.group.top": "You play these most",
   "crate.group.recent": "Recently played",
-  "crate.group.top-tracks": "From your favourites"
+  "crate.group.top-tracks": "From your favourites",
+  "like.needScope": "To like songs, log in again: spotify.py login <client_id>",
+  "like.failed": "Couldn't like the song."
 }

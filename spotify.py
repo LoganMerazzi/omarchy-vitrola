@@ -9,6 +9,8 @@ client secret) and prints JSON for Panel.qml. Standard library only.
   spotify.py shelf <section> [query]  playlists | albums | foryou | search
   spotify.py tracks <type> <id>       album | playlist | artist
   spotify.py play <context_uri> [track_uri]
+  spotify.py liked <track_uri>        {"ok", "uri", "liked"}
+  spotify.py like <track_uri> on|off  save to / remove from Liked Songs
 """
 
 import base64
@@ -35,6 +37,7 @@ SCOPES = " ".join([
     "playlist-read-private",
     "playlist-read-collaborative",
     "user-library-read",
+    "user-library-modify",
     "user-top-read",
     "user-read-recently-played",
     "user-read-playback-state",
@@ -397,6 +400,43 @@ def play(context_uri, track_uri=""):
     return {"ok": True, "device": text(device.get("name"))}
 
 
+def check_track(uri):
+    tid = uri[len("spotify:track:"):] if uri.startswith("spotify:track:") else ""
+    if not tid.isalnum() or len(tid) > 64:
+        raise ApiError("invalid uri")
+    return tid
+
+
+def library(method, uri):
+    """Liked Songs. The generic /me/library endpoints replaced /me/tracks;
+    fall back to the old ones where the new ones are not there."""
+    tid = check_track(uri)
+    path = "/me/library/contains" if method == "GET" else "/me/library"
+    try:
+        return api(method, path, {"uris": uri})
+    except ApiError as e:
+        if e.status not in (404, 410):
+            raise
+        old = "/me/tracks/contains" if method == "GET" else "/me/tracks"
+        return api(method, old, {"ids": tid})
+
+
+def need_modify_scope():
+    if "user-library-modify" not in (load_token() or {}).get("scope", "").split():
+        raise ApiError("scope", 403)
+
+
+def liked(uri):
+    res = library("GET", uri)
+    return {"ok": True, "uri": uri, "liked": bool(res[0]) if isinstance(res, list) and res else False}
+
+
+def like(uri, on):
+    need_modify_scope()
+    library("PUT" if on else "DELETE", uri)
+    return {"ok": True, "uri": uri, "liked": on}
+
+
 def main(argv):
     if not argv:
         print(__doc__, file=sys.stderr)
@@ -414,6 +454,10 @@ def main(argv):
             out(tracks(args[0], args[1]))
         elif cmd == "play":
             out(play(args[0] if args else "", args[1] if len(args) > 1 else ""))
+        elif cmd == "liked":
+            out(liked(args[0]))
+        elif cmd == "like":
+            out(like(args[0], args[1] == "on"))
         else:
             raise ApiError("unknown command")
     except ApiError as e:

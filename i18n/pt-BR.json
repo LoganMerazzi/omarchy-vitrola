@@ -26,5 +26,7 @@
   "crate.section.search": "Busca",
   "crate.group.top": "Você mais ouve",
   "crate.group.recent": "Tocado recentemente",
-  "crate.group.top-tracks": "Das suas favoritas"
+  "crate.group.top-tracks": "Das suas favoritas",
+  "like.needScope": "Para curtir músicas, faça login de novo: spotify.py login <client_id>",
+  "like.failed": "Não deu para curtir a música."
 }
