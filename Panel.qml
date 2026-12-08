@@ -96,20 +96,9 @@ Panel {
   readonly property string helperPath: decodeURIComponent(Qt.resolvedUrl("spotify.py").toString().replace(/^file:\/\//, ""))
   readonly property real maxTitleWidth: Math.max(60, Number(setting("maxTitleWidth", 180)) || 180)
 
-  // Spotify blanks its metadata for a moment between songs. Hold on for a
-  // beat before deciding nothing is playing, so the bar and the open panel
-  // do not blink away on every track change.
-  property bool present: hasTrack
-  Timer {
-    id: goneTimer
-    interval: 1500
-    onTriggered: root.present = false
-  }
-  onHasTrackChanged: {
-    if (hasTrack) { goneTimer.stop(); present = true }
-    else goneTimer.restart()
-  }
-  onPresentChanged: if (!present && opened) close()
+  // The widget stays in the bar even with nothing loaded: a still, dimmed
+  // record that still opens the deck, so the crate can start playback.
+  readonly property bool present: true
 
   visible: present
   implicitWidth: present ? barRow.implicitWidth + Style.space(14) : 0
